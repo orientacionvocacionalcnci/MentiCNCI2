@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CNCI Virtual - Encuestas</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Configuración personalizada de Tailwind -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        cnci: {
+                            blue: '#2a6aff',
+                            dark: '#1a4ac0',
+                            orange: '#ff8500',
+                            orangeHover: '#e67800'
+                        }
+                    },
+                    animation: {
+                        'bounce-slow': 'bounce 3s infinite',
+                        'pulse-fast': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'float': 'float 3s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-10px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        
+        /* Estilos personalizados para inputs */
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: #ff8500;
+            border: 2px solid white;
+            cursor: pointer;
+            margin-top: -10px;
+            box-shadow: 0 4px 6px -1px rgba(255, 133, 0, 0.4);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            background: #e2e8f0;
+            border-radius: 999px;
+        }
+        
+        /* Scrollbar oculta para la nube de palabras en móvil */
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans text-slate-800 min-h-screen flex flex-col selection:bg-cnci-orange selection:text-white">
+
+    <!-- HEADER -->
+    <header class="bg-white shadow-md sticky top-0 z-50 border-b-4 border-cnci-orange">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="relative group">
+                    <img src="https://i.postimg.cc/KzxV7m0Z/CNCI_VIRTUAL_LOGO.jpg" alt="CNCI Logo" class="h-10 md:h-12 w-auto object-contain transition-transform duration-300 group-hover:scale-105">
+                </div>
+            </div>
+            
+            <div id="header-controls" class="hidden flex bg-slate-100 rounded-full p-1.5 border border-slate-200">
+                <button onclick="app.setView('participant')" id="btn-view-participant" class="px-4 py-2 rounded-full text-sm font-bold transition-all transform hover:scale-105 flex items-center gap-2">
+                    🙋‍♂️ <span class="hidden sm:inline">Participar</span>
+                </button>
+                <button onclick="app.setView('presentation')" id="btn-view-presentation" class="px-4 py-2 rounded-full text-sm font-bold transition-all transform hover:scale-105 flex items-center gap-2">
+                    📺 <span class="hidden sm:inline">Pantalla</span>
+                </button>
+                <button onclick="app.setView('admin')" id="btn-view-admin" class="px-4 py-2 rounded-full text-sm font-bold transition-all transform hover:scale-105 flex items-center gap-2">
+                    👨‍🏫 <span class="hidden sm:inline">Profe</span>
+                </button>
+            </div>
+            
+            <div id="header-badge-participant" class="flex items-center gap-2 text-xs font-bold bg-cnci-blue/10 px-4 py-2 rounded-full text-cnci-blue border border-cnci-blue/20">
+                <span class="relative flex h-2 w-2">
+                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cnci-blue opacity-75"></span>
+                  <span class="relative inline-flex rounded-full h-2 w-2 bg-cnci-blue"></span>
+                </span>
+                Estudiante
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main id="app-container" class="max-w-4xl mx-auto px-4 py-8 flex-1 w-full relative">
+        <div id="loading" class="absolute inset-0 flex items-center justify-center bg-slate-50 z-50">
+            <div class="flex flex-col items-center gap-6 animate-float">
+                <div class="w-16 h-16 border-4 border-cnci-blue/20 border-t-cnci-blue rounded-full animate-spin"></div>
+                <p class="text-cnci-blue font-bold text-lg">Cargando experiencia... 🚀</p>
+            </div>
+        </div>
+        
+        <!-- Error Banner Template -->
+        <div id="error-banner" class="hidden fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 bg-white border-l-4 border-red-500 p-4 rounded-xl shadow-xl z-50 animate-fade-in">
+            <div class="flex items-start gap-3">
+                <div class="bg-red-100 p-2 rounded-full">
+                    <i data-lucide="alert-triangle" class="w-5 h-5 text-red-600"></i>
+                </div>
+                <div>
+                    <h4 class="font-bold text-gray-800 text-sm">¡Ups! Algo falló 😓</h4>
+                    <p id="error-message" class="text-gray-600 text-xs mt-1">Verifica tu conexión.</p>
+                </div>
+                <button onclick="document.getElementById('error-banner').classList.add('hidden')" class="ml-auto text-gray-400 hover:text-red-500 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- PASSWORD MODAL -->
+    <div id="password-modal" class="hidden fixed inset-0 bg-cnci-blue/20 backdrop-blur-md z-50 flex items-center justify-center animate-fade-in">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-sm mx-4 border border-white/50 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-cnci-blue to-cnci-orange"></div>
+            <div class="flex flex-col gap-5 relative z-10">
+                <div class="text-center">
+                    <div class="bg-cnci-blue/10 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 rotate-3 hover:rotate-0 transition-transform duration-300">
+                        <i data-lucide="shield-check" class="w-8 h-8 text-cnci-blue"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-800">Zona de Profesores 👨‍🏫</h3>
+                    <p class="text-sm text-slate-500 mt-1">Ingresa el código secreto para continuar.</p>
+                </div>
+                
+                <input type="password" id="admin-password-input" 
+                    class="w-full px-5 py-3 border-2 border-slate-200 rounded-xl focus:border-cnci-blue focus:ring-4 focus:ring-cnci-blue/10 outline-none transition-all text-center text-lg tracking-widest"
+                    placeholder="••••••••"
+                    onkeydown="if(event.key === 'Enter') app.checkPassword()">
+                
+                <p id="password-error" class="text-xs text-red-500 font-bold text-center hidden bg-red-50 py-2 rounded-lg">⛔ Contraseña incorrecta</p>
+
+                <div class="flex gap-3 mt-2">
+                    <button onclick="app.closePasswordModal()" class="flex-1 px-4 py-3 text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl font-bold transition-all">Cancelar</button>
+                    <button onclick="app.checkPassword()" class="flex-1 px-4 py-3 text-white bg-cnci-blue hover:bg-cnci-dark shadow-lg shadow-cnci-blue/30 rounded-xl font-bold transition-all transform hover:-translate-y-1">Entrar 🔓</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="text-center py-6 text-xs text-slate-400 border-t border-slate-200 mt-auto bg-white">
+        <p class="font-medium">Hecho con 🧡 para la comunidad CNCI</p>
+        <button onclick="app.togglePresenterMode()" class="mt-3 flex items-center gap-2 mx-auto px-4 py-1.5 rounded-full hover:bg-slate-100 transition-all text-slate-500 hover:text-cnci-blue">
+            <i id="lock-icon" data-lucide="lock" class="w-3 h-3"></i>
+            <span id="footer-text" class="font-semibold">Acceso Profesor</span>
+        </button>
+    </footer>
+
+    <!-- FIREBASE & APP LOGIC -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, updateDoc, deleteDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+        apiKey: "AIzaSyCacK9rh7GjKvOm1jtEhwpfpn-3y7Ejc3Y",
+        authDomain: "menticnci2.firebaseapp.com",
+        projectId: "menticnci2",
+        storageBucket: "menticnci2.firebasestorage.app",
+        messagingSenderId: "331331781554",
+        appId: "1:331331781554:web:6490d98a8b5129c56c1aab",
+        measurementId: "G-SL6RN5CD6G"
+      };
+
+        const firebaseApp = initializeApp(firebaseConfig);
+        const analytics = getAnalytics(firebaseApp);
+        const auth = getAuth(firebaseApp);
+        const db = getFirestore(firebaseApp);
+        
+        const APP_ID = typeof __app_id !== 'undefined' ? __app_id : 'menticnci2-default'; 
+
+        const state = {
+            user: null,
+            view: 'participant',
+            isPresenter: false,
+            polls: [],
+            activePoll: null,
+            votes: [],
+            isCreating: false,
+            newPoll: { question: '', type: 'wordcloud', options: ['', ''] },
+            participantAnswer: '',
+            hasVoted: false,
+            listeners: []
+        };
+
+        const container = document.getElementById('app-container');
+        const loadingScreen = document.getElementById('loading');
+        
+        class MentiApp {
+            constructor() { this.init(); }
+
+            async init() {
+                try {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                         await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                         await signInAnonymously(auth);
+                    }
+                } catch (e) { try { await signInAnonymously(auth); } catch (e) {} }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        state.user = user;
+                        this.startListeners();
+                        loadingScreen.style.display = 'none';
+                        this.render();
+                    }
+                });
+
+                if (window.location.hash === '#admin') this.showPasswordModal();
+                this.updateHeader();
+            }
+
+            startListeners() {
+                state.listeners.forEach(unsub => unsub());
+                state.listeners = [];
+                if (!state.user) return;
+
+                const pollsQuery = query(collection(db, 'artifacts', APP_ID, 'public', 'data', 'polls'));
+                const unsubPolls = onSnapshot(pollsQuery, (snapshot) => {
+                    const loadedPolls = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                    loadedPolls.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+                    state.polls = loadedPolls;
+                    const newActive = loadedPolls.find(p => p.isActive);
+                    if (state.activePoll?.id !== newActive?.id) {
+                        state.hasVoted = false;
+                        state.participantAnswer = '';
+                    }
+                    state.activePoll = newActive || null;
+                    this.render();
+                }, (error) => this.handleFirestoreError(error));
+
+                const votesQuery = query(collection(db, 'artifacts', APP_ID, 'public', 'data', 'votes'));
+                const unsubVotes = onSnapshot(votesQuery, (snapshot) => {
+                    const allVotes = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                    state.votes = allVotes;
+                    this.render();
+                });
+                state.listeners.push(unsubPolls, unsubVotes);
+            }
+
+            handleFirestoreError(error) {
+                if (error.code === 'permission-denied') this.showError(`🔒 Permiso denegado. Revisa las reglas.`);
+                else this.showError(`Error cargando: ${error.message}`);
+            }
+
+            showError(msg) {
+                const banner = document.getElementById('error-banner');
+                const text = document.getElementById('error-message');
+                if (banner && text) { text.innerHTML = msg; banner.classList.remove('hidden'); }
+            }
+
+            setView(viewName) {
+                if (viewName === 'admin' && !state.isPresenter) { this.showPasswordModal(); return; }
+                state.view = viewName;
+                this.updateHeader();
+                this.render();
+            }
+
+            togglePresenterMode() {
+                if (state.isPresenter) {
+                    state.isPresenter = false;
+                    this.setView('participant');
+                    history.pushState("", document.title, window.location.pathname + window.location.search);
+                    this.updateFooterState();
+                } else {
+                    this.showPasswordModal();
+                }
+            }
+
+            showPasswordModal() {
+                const modal = document.getElementById('password-modal');
+                const input = document.getElementById('admin-password-input');
+                const error = document.getElementById('password-error');
+                if (modal) {
+                    modal.classList.remove('hidden');
+                    if(input) { input.value = ''; input.focus(); input.classList.remove('border-red-500'); }
+                    if(error) error.classList.add('hidden');
+                }
+            }
+
+            closePasswordModal() {
+                document.getElementById('password-modal').classList.add('hidden');
+                if (window.location.hash === '#admin' && !state.isPresenter) history.pushState("", document.title, window.location.pathname + window.location.search);
+            }
+
+            checkPassword() {
+                const input = document.getElementById('admin-password-input');
+                const error = document.getElementById('password-error');
+                if (input.value === 'cnci2025') {
+                    state.isPresenter = true;
+                    document.getElementById('password-modal').classList.add('hidden');
+                    this.setView('admin');
+                    window.location.hash = 'admin';
+                    this.updateFooterState();
+                } else {
+                    error.classList.remove('hidden');
+                    input.classList.add('border-red-500');
+                    input.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 300 });
+                }
+            }
+            
+            updateFooterState() {
+                const icon = state.isPresenter ? 'unlock' : 'lock';
+                const text = state.isPresenter ? 'Salir modo Profe' : 'Acceso Profesor';
+                document.getElementById('lock-icon').setAttribute('data-lucide', icon);
+                document.getElementById('footer-text').innerText = text;
+                lucide.createIcons();
+            }
+
+            setCreateMode(isCreating) { state.isCreating = isCreating; this.render(); }
+            setNewPollType(type) { state.newPoll.type = type; this.render(); }
+            addOption() { state.newPoll.options.push(''); this.render(); }
+            updateOption(index, value) { state.newPoll.options[index] = value; }
+            updateQuestion(value) { state.newPoll.question = value; }
+            updateParticipantAnswer(value) {
+                state.participantAnswer = value;
+                const display = document.getElementById('range-display');
+                if(display) display.innerText = value;
+            }
+
+            async createPoll() {
+                if (!state.newPoll.question.trim()) return;
+                try {
+                    await addDoc(collection(db, 'artifacts', APP_ID, 'public', 'data', 'polls'), {
+                        question: state.newPoll.question,
+                        type: state.newPoll.type,
+                        options: state.newPoll.type === 'multiple_choice' ? state.newPoll.options.filter(o => o.trim()) : [],
+                        isActive: false,
+                        createdAt: serverTimestamp()
+                    });
+                    state.isCreating = false;
+                    state.newPoll = { question: '', type: 'wordcloud', options: ['', ''] };
+                    this.render();
+                } catch (e) { this.showError("Error al crear: " + e.message); }
+            }
+            
+            async deletePoll(pollId) {
+                if (!confirm('¿Estás seguro de eliminar esta encuesta? Esta acción no se puede deshacer.')) return;
+                try {
+                    await deleteDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'polls', pollId));
+                } catch (e) {
+                    this.showError("Error al eliminar: " + e.message);
+                }
+            }
+
+            async togglePoll(pollId) {
+                const poll = state.polls.find(p => p.id === pollId);
+                if (!poll) return;
+                const pollsRef = collection(db, 'artifacts', APP_ID, 'public', 'data', 'polls');
+                try {
+                    if (!poll.isActive) {
+                        const activePolls = state.polls.filter(p => p.isActive);
+                        for (const p of activePolls) await updateDoc(doc(pollsRef, p.id), { isActive: false });
+                    }
+                    await updateDoc(doc(pollsRef, poll.id), { isActive: !poll.isActive });
+                } catch (e) { this.showError("Error al activar: " + e.message); }
+            }
+
+            async submitVote() {
+                if (!state.activePoll || !state.user) return;
+                const val = state.participantAnswer;
+                if (val === '' && state.activePoll.type !== 'scale') return;
+                try {
+                    await addDoc(collection(db, 'artifacts', APP_ID, 'public', 'data', 'votes'), {
+                        pollId: state.activePoll.id,
+                        value: val,
+                        userId: state.user.uid,
+                        createdAt: serverTimestamp()
+                    });
+                    if (state.activePoll.type !== 'wordcloud') state.hasVoted = true;
+                    else state.participantAnswer = '';
+                    this.render();
+                } catch (e) { this.showError("Error al votar."); }
+            }
+            
+            copyLink() {
+                const url = window.location.href.split('#')[0];
+                const textArea = document.createElement("textarea");
+                textArea.value = url;
+                textArea.style.position = "fixed";
+                textArea.style.left = "-9999px";
+                textArea.style.top = "0";
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                try {
+                    const successful = document.execCommand('copy');
+                    if (successful) {
+                        const btn = document.getElementById('btn-copy');
+                        if (btn) {
+                            const originalHTML = btn.innerHTML;
+                            btn.innerHTML = `<i data-lucide="check" class="w-4 h-4 text-green-500"></i> ¡Listo!`;
+                            lucide.createIcons();
+                            setTimeout(() => { btn.innerHTML = originalHTML; lucide.createIcons(); }, 2000);
+                        }
+                    } else { throw new Error('Fallback copy failed'); }
+                } catch (err) {
+                    navigator.clipboard.writeText(url).then(() => {
+                         const btn = document.getElementById('btn-copy');
+                         const originalHTML = btn.innerHTML;
+                         btn.innerHTML = `<i data-lucide="check" class="w-4 h-4 text-green-500"></i> ¡Listo!`;
+                         lucide.createIcons();
+                         setTimeout(() => { btn.innerHTML = originalHTML; lucide.createIcons(); }, 2000);
+                    }).catch(e => alert("Copia la URL manualmente: " + url));
+                }
+                document.body.removeChild(textArea);
+            }
+
+            updateHeader() {
+                const controls = document.getElementById('header-controls');
+                const badge = document.getElementById('header-badge-participant');
+                const btnAdmin = document.getElementById('btn-view-admin');
+                const btnPresentation = document.getElementById('btn-view-presentation');
+                const btnPart = document.getElementById('btn-view-participant');
+
+                if (state.isPresenter) {
+                    controls.classList.remove('hidden');
+                    badge.classList.add('hidden');
+                    
+                    // Reset all
+                    [btnAdmin, btnPresentation, btnPart].forEach(btn => {
+                        btn.className = "px-4 py-2 rounded-full text-sm font-bold text-slate-500 hover:text-cnci-blue hover:bg-slate-50 transition-all flex items-center gap-2";
+                    });
+
+                    // Set Active
+                    if (state.view === 'admin') {
+                        btnAdmin.className = "px-4 py-2 rounded-full text-sm font-bold bg-cnci-blue text-white shadow-lg shadow-cnci-blue/30 transition-all transform scale-105 flex items-center gap-2";
+                    } else if (state.view === 'presentation') {
+                        btnPresentation.className = "px-4 py-2 rounded-full text-sm font-bold bg-slate-800 text-white shadow-lg shadow-slate-800/30 transition-all transform scale-105 flex items-center gap-2";
+                    } else {
+                        btnPart.className = "px-4 py-2 rounded-full text-sm font-bold bg-cnci-orange text-white shadow-lg shadow-cnci-orange/30 transition-all transform scale-105 flex items-center gap-2";
+                    }
+                } else {
+                    controls.classList.add('hidden');
+                    badge.classList.remove('hidden');
+                }
+                lucide.createIcons();
+            }
+
+            render() {
+                container.innerHTML = '';
+                if (state.view === 'admin' && state.isPresenter) this.renderAdminView();
+                else if (state.view === 'presentation') this.renderPresentationView();
+                else this.renderParticipantView();
+                lucide.createIcons();
+            }
+
+            renderPresentationView() {
+                const activeVotes = state.activePoll ? state.votes.filter(v => v.pollId === state.activePoll.id) : [];
+                let content = '';
+
+                if (!state.activePoll) {
+                    content = `
+                        <div class="h-full flex flex-col items-center justify-center animate-fade-in p-8 text-center min-h-[60vh]">
+                            <div class="bg-slate-100 p-8 rounded-full mb-6">
+                                <i data-lucide="monitor" class="w-20 h-20 text-slate-400"></i>
+                            </div>
+                            <h2 class="text-3xl font-black text-slate-700 mb-2">Vista de Pantalla</h2>
+                            <p class="text-slate-500 font-medium text-lg">Esperando que se active una encuesta...</p>
+                        </div>
+                    `;
+                } else {
+                    content = `
+                        <div class="flex flex-col h-full animate-fade-in px-4">
+                            <h2 class="text-3xl md:text-5xl font-black text-slate-800 text-center mb-8 md:mb-12 mt-4 leading-tight">
+                                ${state.activePoll.question}
+                            </h2>
+                            <div class="flex-1 flex items-center justify-center w-full max-w-6xl mx-auto min-h-[50vh]">
+                                 ${this.getVisualizationHTML(state.activePoll, activeVotes, false)}
+                            </div>
+                            <div class="text-center py-8">
+                                <div class="inline-flex items-center gap-3 bg-white border border-slate-200 shadow-sm px-6 py-2 rounded-full">
+                                    <div class="flex items-center gap-2">
+                                        <span class="relative flex h-3 w-3">
+                                          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                                          <span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
+                                        </span>
+                                        <span class="font-bold text-slate-700">En Vivo</span>
+                                    </div>
+                                    <span class="w-px h-4 bg-slate-300"></span>
+                                    <div class="font-bold text-slate-500 flex items-center gap-2">
+                                        <i data-lucide="users" class="w-4 h-4"></i>
+                                        ${activeVotes.length} votos
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+                container.innerHTML = content;
+            }
+
+            renderAdminView() {
+                const activeVotes = state.activePoll ? state.votes.filter(v => v.pollId === state.activePoll.id) : [];
+                const html = `
+                    <div class="space-y-8 animate-fade-in">
+                        <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+                            <h2 class="text-2xl font-black text-slate-800 flex items-center gap-3">
+                                <span class="bg-cnci-blue text-white p-2 rounded-lg rotate-3"><i data-lucide="layout-dashboard" class="w-6 h-6"></i></span>
+                                Panel del Profesor
+                            </h2>
+                            <div class="flex gap-3">
+                                <button id="btn-copy" onclick="app.copyLink()" class="px-4 py-2 bg-white text-slate-600 border-2 border-slate-200 hover:border-cnci-blue hover:text-cnci-blue rounded-xl font-bold text-sm flex items-center gap-2 transition-all">
+                                    <i data-lucide="share-2" class="w-4 h-4"></i> Compartir Link
+                                </button>
+                                ${!state.isCreating ? `
+                                    <button onclick="app.setCreateMode(true)" class="px-5 py-2 bg-cnci-blue text-white hover:bg-cnci-dark shadow-lg shadow-cnci-blue/30 rounded-xl font-bold flex items-center gap-2 transition-all transform hover:-translate-y-1">
+                                        <i data-lucide="plus" class="w-5 h-5"></i> Nueva Pregunta
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </div>
+
+                        ${state.isCreating ? this.getCreateFormHTML() : ''}
+
+                        <div class="grid md:grid-cols-3 gap-6">
+                            <div class="md:col-span-1 space-y-4">
+                                <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest pl-2">Tus Encuestas 📚</h3>
+                                ${state.polls.length === 0 ? `
+                                    <div class="text-center p-8 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50/50">
+                                        <div class="text-4xl mb-2">😴</div>
+                                        <p class="text-sm text-slate-400 font-medium">Aún no hay nada por aquí.</p>
+                                    </div>
+                                ` : ''}
+                                ${state.polls.map(poll => this.getPollItemHTML(poll)).join('')}
+                            </div>
+                            <div class="md:col-span-2">
+                                ${state.activePoll ? `
+                                    <div class="bg-white rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-100 p-8 min-h-[450px] flex flex-col relative overflow-hidden">
+                                        <div class="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
+                                            <i data-lucide="bar-chart" class="w-32 h-32 text-cnci-blue"></i>
+                                        </div>
+                                        <div class="mb-8 relative z-10">
+                                            <div class="inline-flex items-center gap-2 bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-bold mb-3 animate-pulse">
+                                                <span class="w-2 h-2 rounded-full bg-green-500"></span> EN VIVO
+                                            </div>
+                                            <h2 class="text-3xl font-black text-slate-800 leading-tight">${state.activePoll.question}</h2>
+                                            <div class="flex items-center gap-2 mt-3 text-slate-500 font-medium">
+                                                <i data-lucide="users" class="w-5 h-5 text-cnci-orange"></i>
+                                                <span>${activeVotes.length} participantes han votado</span>
+                                            </div>
+                                        </div>
+                                        <div class="flex-1 w-full relative z-10">
+                                            ${this.getVisualizationHTML(state.activePoll, activeVotes)}
+                                        </div>
+                                    </div>
+                                ` : `
+                                    <div class="h-full min-h-[450px] flex flex-col items-center justify-center bg-white rounded-3xl border-2 border-dashed border-slate-200 text-slate-400 p-8 text-center group">
+                                        <div class="bg-slate-50 p-6 rounded-full mb-6 group-hover:scale-110 transition-transform duration-500">
+                                            <i data-lucide="presentation" class="w-16 h-16 text-slate-300 group-hover:text-cnci-blue transition-colors"></i>
+                                        </div>
+                                        <p class="text-xl font-bold text-slate-600">¡Hora de participar! 🎓</p>
+                                        <p class="text-sm mt-2 max-w-xs">Selecciona <span class="font-bold text-cnci-blue">"Presentar"</span> en alguna encuesta de la izquierda para comenzar la magia.</p>
+                                    </div>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML = html;
+            }
+
+            renderParticipantView() {
+                let content = '';
+                const activeVotes = state.activePoll ? state.votes.filter(v => v.pollId === state.activePoll.id) : [];
+
+                if (!state.activePoll) {
+                    content = `
+                        <div class="bg-white rounded-3xl shadow-xl shadow-slate-200/50 p-8 text-center py-16 animate-fade-in relative overflow-hidden">
+                             <div class="absolute inset-0 bg-gradient-to-b from-transparent to-slate-50/50"></div>
+                             <div class="relative z-10">
+                                 <div class="w-24 h-24 bg-cnci-blue/5 rounded-full flex items-center justify-center mx-auto mb-8 animate-float">
+                                    <span class="text-5xl">👀</span>
+                                 </div>
+                                 <h2 class="text-2xl font-black text-slate-800 mb-3">Esperando al profe...</h2>
+                                 <p class="text-slate-500 font-medium">Mantente atento, la pregunta aparecerá en breve.</p>
+                                 <div class="mt-8 flex justify-center gap-2">
+                                    <span class="w-3 h-3 bg-cnci-blue rounded-full animate-bounce" style="animation-delay: 0s"></span>
+                                    <span class="w-3 h-3 bg-cnci-orange rounded-full animate-bounce" style="animation-delay: 0.2s"></span>
+                                    <span class="w-3 h-3 bg-cnci-blue rounded-full animate-bounce" style="animation-delay: 0.4s"></span>
+                                 </div>
+                             </div>
+                        </div>
+                    `;
+                } else if (state.hasVoted && state.activePoll.type !== 'wordcloud') {
+                     content = `
+                        <div class="bg-white rounded-3xl shadow-xl shadow-slate-200/50 p-6 md:p-8 animate-fade-in border-t-4 border-cnci-blue relative overflow-hidden">
+                             <div class="absolute top-0 right-0 p-2 opacity-5 pointer-events-none">
+                                <i data-lucide="bar-chart-2" class="w-24 h-24"></i>
+                             </div>
+                             
+                             <div class="flex items-center justify-between mb-4">
+                                <h2 class="text-xl font-black text-slate-800 leading-tight">${state.activePoll.question}</h2>
+                                <span class="bg-green-100 text-green-700 px-2 py-1 rounded-lg text-xs font-bold whitespace-nowrap">Resultados en Vivo</span>
+                             </div>
+
+                             <div class="flex-1 w-full min-h-[300px]">
+                                ${this.getVisualizationHTML(state.activePoll, activeVotes, true)}
+                             </div>
+                             
+                             <div class="mt-6 text-center">
+                                <p class="text-sm text-slate-400 font-medium">Ya has enviado tu respuesta ✅</p>
+                             </div>
+                        </div>
+                    `;
+                } else {
+                    const isWordCloud = state.activePoll.type === 'wordcloud';
+                    content = `
+                        <div class="bg-white rounded-3xl shadow-xl shadow-slate-200/50 p-6 md:p-8 animate-fade-in border-t-4 border-cnci-blue">
+                            <span class="inline-block bg-blue-50 text-cnci-blue px-3 py-1 rounded-full text-xs font-bold mb-4">PREGUNTA ACTUAL</span>
+                            <h2 class="text-2xl md:text-3xl font-black text-slate-800 mb-8 leading-tight">${state.activePoll.question}</h2>
+                            
+                            <div class="space-y-6">
+                                ${this.getVoteInputsHTML()}
+                                <button onclick="app.submitVote()" 
+                                    class="w-full py-4 bg-cnci-orange hover:bg-cnci-orangeHover text-white rounded-2xl text-xl font-bold shadow-lg shadow-cnci-orange/30 hover:shadow-xl transition-all transform hover:-translate-y-1 active:scale-95 flex items-center justify-center gap-2">
+                                    <span>Enviar Respuesta</span> <i data-lucide="send" class="w-5 h-5"></i>
+                                </button>
+                            </div>
+
+                            ${isWordCloud ? `
+                                <div class="mt-12 pt-8 border-t-2 border-slate-100">
+                                    <h3 class="text-center font-bold text-slate-400 text-sm mb-4 uppercase tracking-widest">Respuestas en Vivo 👇</h3>
+                                    <div class="min-h-[250px] bg-slate-50 rounded-2xl p-4">
+                                        ${this.getVisualizationHTML(state.activePoll, activeVotes, true)}
+                                    </div>
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }
+                container.innerHTML = `<div class="max-w-md mx-auto perspective-1000">${content}</div>`;
+            }
+
+            getCreateFormHTML() {
+                const types = [
+                    { id: 'wordcloud', icon: 'message-circle', label: 'Nube de Ideas', emoji: '☁️' },
+                    { id: 'multiple_choice', icon: 'bar-chart-2', label: 'Votación', emoji: '📊' },
+                    { id: 'scale', icon: 'sliders', label: 'Escala 1-10', emoji: '🎚️' },
+                ];
+                return `
+                    <div class="bg-white rounded-2xl shadow-lg border border-slate-100 p-6 mb-8 animate-fade-in">
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="font-bold text-lg text-slate-700">✍️ Crear Nueva Pregunta</h3>
+                            <button onclick="app.setCreateMode(false)" class="text-slate-400 hover:text-red-500 transition-colors"><i data-lucide="x" class="w-6 h-6"></i></button>
+                        </div>
+                        
+                        <div class="space-y-6">
+                            <div>
+                                <label class="block text-sm font-bold text-slate-500 mb-2 uppercase tracking-wide">La Pregunta</label>
+                                <input type="text" 
+                                    value="${state.newPoll.question}"
+                                    oninput="app.updateQuestion(this.value)"
+                                    class="w-full px-5 py-4 rounded-xl border-2 border-slate-200 focus:border-cnci-blue focus:ring-0 outline-none font-bold text-lg text-slate-700 placeholder:font-normal transition-all"
+                                    placeholder="Ej: ¿Qué tema te pareció más difícil? 🤔">
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-bold text-slate-500 mb-3 uppercase tracking-wide">Tipo de Respuesta</label>
+                                <div class="grid grid-cols-3 gap-4">
+                                    ${types.map(t => `
+                                        <button onclick="app.setNewPollType('${t.id}')"
+                                            class="flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all group ${state.newPoll.type === t.id ? 'border-cnci-blue bg-cnci-blue/5 text-cnci-blue ring-2 ring-cnci-blue/20 ring-offset-2' : 'border-slate-100 bg-slate-50 hover:border-slate-300 text-slate-500'}">
+                                            <span class="text-2xl mb-2 group-hover:scale-110 transition-transform">${t.emoji}</span>
+                                            <span class="text-xs font-bold text-center">${t.label}</span>
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            </div>
+
+                            ${state.newPoll.type === 'multiple_choice' ? `
+                                <div class="bg-slate-50 p-5 rounded-xl border border-slate-200 animate-fade-in">
+                                    <label class="block text-sm font-bold text-slate-500 mb-3 uppercase tracking-wide">Opciones de respuesta</label>
+                                    <div class="space-y-3">
+                                        ${state.newPoll.options.map((opt, idx) => `
+                                            <div class="flex items-center gap-2">
+                                                <span class="font-bold text-slate-300 text-sm">#${idx+1}</span>
+                                                <input type="text" value="${opt}" oninput="app.updateOption(${idx}, this.value)"
+                                                    class="flex-1 px-4 py-2 rounded-lg border border-slate-300 focus:border-cnci-orange outline-none font-medium" placeholder="Opción ${idx + 1}">
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                    <button onclick="app.addOption()" class="mt-4 text-sm text-cnci-orange font-bold hover:text-orange-600 flex items-center gap-1 transition-colors">
+                                        <i data-lucide="plus-circle" class="w-4 h-4"></i> Añadir otra opción
+                                    </button>
+                                </div>
+                            ` : ''}
+
+                            <div class="flex gap-4 pt-2">
+                                <button onclick="app.createPoll()" class="flex-1 px-6 py-4 bg-cnci-blue hover:bg-cnci-dark text-white rounded-xl font-bold shadow-lg shadow-cnci-blue/20 transition-all transform hover:-translate-y-1">🚀 Lanzar Encuesta</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            getPollItemHTML(poll) {
+                const typeInfo = {
+                    wordcloud: { color: 'bg-sky-100 text-sky-700', label: 'Nube', icon: 'message-circle' },
+                    scale: { color: 'bg-purple-100 text-purple-700', label: 'Escala', icon: 'sliders' },
+                    multiple_choice: { color: 'bg-orange-100 text-orange-700', label: 'Votos', icon: 'bar-chart' }
+                };
+                const info = typeInfo[poll.type];
+
+                return `
+                    <div onclick="${!poll.isActive ? `app.togglePoll('${poll.id}')` : ''}" 
+                        class="p-5 rounded-2xl border-2 transition-all cursor-pointer group mb-3 relative overflow-hidden ${poll.isActive ? 'bg-white border-cnci-orange shadow-lg ring-4 ring-cnci-orange/10 transform scale-[1.02]' : 'bg-white border-transparent hover:border-slate-200 shadow-sm hover:shadow-md'}">
+                        
+                        ${poll.isActive ? `<div class="absolute top-0 right-0 w-16 h-16 bg-gradient-to-bl from-cnci-orange to-transparent opacity-10 rounded-bl-full"></div>` : ''}
+                        
+                         <button onclick="event.stopPropagation(); app.deletePoll('${poll.id}')" 
+                                class="absolute top-2 right-2 z-20 p-2 text-slate-400 hover:text-red-500 transition-colors rounded-full hover:bg-red-50"
+                                title="Eliminar encuesta">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+
+                        <div class="flex justify-between items-start mb-3 relative z-10 pr-8">
+                             <span class="text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full ${info.color} flex items-center gap-1">
+                                <i data-lucide="${info.icon}" class="w-3 h-3"></i> ${info.label}
+                             </span>
+                             ${poll.isActive ? `
+                               <span class="flex items-center gap-1.5 text-[10px] font-black text-green-600 bg-green-50 px-2 py-1 rounded-full border border-green-100">
+                                 <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span> AL AIRE
+                               </span>
+                             ` : ''}
+                        </div>
+                        <h4 class="font-bold text-slate-700 text-sm line-clamp-2 leading-snug group-hover:text-cnci-blue transition-colors">${poll.question}</h4>
+                        
+                        <div class="mt-4">
+                             <button onclick="event.stopPropagation(); app.togglePoll('${poll.id}')"
+                                class="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-all ${poll.isActive ? 'bg-red-50 text-red-600 hover:bg-red-100 border border-red-200' : 'bg-slate-100 text-slate-500 hover:bg-cnci-blue hover:text-white'}">
+                                ${poll.isActive ? '<i data-lucide="square" class="w-3 h-3 fill-current"></i> Terminar' : '<i data-lucide="play" class="w-3 h-3 fill-current"></i> Presentar'}
+                             </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            getVoteInputsHTML() {
+                const type = state.activePoll.type;
+                if (type === 'wordcloud') {
+                    return `
+                        <div>
+                            <div class="relative">
+                                <input type="text" maxlength="25"
+                                    oninput="app.updateParticipantAnswer(this.value)"
+                                    onkeydown="if(event.key==='Enter') app.submitVote()"
+                                    placeholder="Escribe tu idea aquí... ✨"
+                                    class="w-full px-6 py-5 text-xl font-bold text-center border-b-4 border-slate-200 bg-slate-50 rounded-t-xl focus:border-cnci-blue focus:bg-white outline-none transition-all placeholder:font-normal placeholder:text-slate-300">
+                                <div class="absolute bottom-2 right-2 text-xs font-bold text-slate-300">Máx 25</div>
+                            </div>
+                            <p class="text-xs text-center text-slate-400 mt-3 font-medium">Presiona ENTER para enviar más rápido ⚡</p>
+                        </div>
+                    `;
+                } else if (type === 'multiple_choice') {
+                    return `
+                        <div class="grid gap-3">
+                            ${state.activePoll.options.map(opt => `
+                                <button onclick="app.updateParticipantAnswer('${opt}'); this.parentElement.querySelectorAll('button').forEach(b => {b.classList.remove('border-cnci-blue', 'bg-cnci-blue', 'text-white', 'shadow-lg', 'scale-[1.02]'); b.classList.add('bg-slate-50', 'text-slate-700', 'border-slate-200')}); this.classList.remove('bg-slate-50', 'text-slate-700', 'border-slate-200'); this.classList.add('border-cnci-blue', 'bg-cnci-blue', 'text-white', 'shadow-lg', 'scale-[1.02]');"
+                                    class="w-full p-4 rounded-xl border-2 text-left transition-all bg-slate-50 hover:bg-white hover:border-cnci-blue/50 text-slate-700 font-bold text-lg flex items-center justify-between group">
+                                    <span>${opt}</span>
+                                    <div class="w-6 h-6 rounded-full border-2 border-current opacity-30 group-hover:opacity-100 flex items-center justify-center">
+                                        <div class="w-3 h-3 rounded-full bg-white opacity-0 group-[.bg-cnci-blue]:opacity-100 transition-opacity"></div>
+                                    </div>
+                                </button>
+                            `).join('')}
+                        </div>
+                    `;
+                } else if (type === 'scale') {
+                    return `
+                        <div class="py-6 px-2">
+                            <div class="flex justify-center mb-8">
+                                <div class="w-24 h-24 rounded-full border-4 border-cnci-orange flex items-center justify-center bg-orange-50 shadow-inner">
+                                    <span id="range-display" class="text-5xl font-black text-cnci-orange">0</span>
+                                </div>
+                            </div>
+                            <input type="range" min="0" max="10" step="1" value="0"
+                                oninput="app.updateParticipantAnswer(this.value)"
+                                class="w-full mb-8">
+                            <div class="flex justify-between text-xs font-bold text-slate-400 uppercase tracking-widest px-2">
+                                <span>👎 Nada</span>
+                                <span>Súper 👍</span>
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+
+            getVisualizationHTML(poll, votes, isParticipantView = false) {
+                if (poll.type === 'wordcloud') {
+                    const counts = {};
+                    votes.forEach(v => { const w = String(v.value).toLowerCase().trim(); if(w) counts[w] = (counts[w] || 0) + 1; });
+                    const max = Math.max(...Object.values(counts), 1);
+                    if (Object.keys(counts).length === 0) return `
+                        <div class="flex flex-col items-center justify-center h-full text-slate-300 min-h-[200px]">
+                            <i data-lucide="cloud" class="w-16 h-16 mb-4 opacity-50"></i>
+                            <p class="font-bold">Esperando las primeras ideas...</p>
+                        </div>
+                    `;
+                    
+                    const colors = ['text-cnci-blue', 'text-cnci-orange', 'text-purple-500', 'text-pink-500', 'text-teal-500'];
+                    
+                    const wordsHTML = Object.entries(counts).map(([word, count], idx) => {
+                        const sizeMultiplier = isParticipantView ? 2 : 5;
+                        const size = Math.max(1, (count / max) * sizeMultiplier + 1);
+                        const opacity = 0.7 + (count / max) * 0.3;
+                        const color = colors[idx % colors.length];
+                        return `<span style="font-size: ${size}rem; opacity: ${opacity}" class="${color} font-black inline-block m-2 transition-all duration-500 hover:scale-110 cursor-default drop-shadow-sm whitespace-normal break-words max-w-full text-center leading-tight">${word}</span>`;
+                    }).join('');
+                    return `<div class="flex flex-wrap justify-center items-center gap-2 h-full p-4 overflow-y-auto content-center">${wordsHTML}</div>`;
+                } 
+                else if (poll.type === 'multiple_choice') {
+                    const counts = {};
+                    poll.options.forEach(o => counts[o] = 0);
+                    votes.forEach(v => { if(counts[v.value] !== undefined) counts[v.value]++; });
+                    const total = votes.length || 1;
+                    return `
+                        <div class="space-y-6 py-4 px-4 h-full flex flex-col justify-center">
+                            ${poll.options.map((opt, idx) => {
+                                const count = counts[opt] || 0;
+                                const pct = Math.round((count/total)*100);
+                                const isWinner = pct > 0 && pct === Math.max(...Object.values(counts).map(c => Math.round((c/total)*100)));
+                                return `
+                                    <div class="relative">
+                                        <div class="flex justify-between text-sm font-bold text-slate-600 mb-2 z-10 relative">
+                                            <span class="flex items-center gap-2">
+                                                <span class="w-6 h-6 rounded-md bg-slate-100 flex items-center justify-center text-xs text-slate-400">${String.fromCharCode(65+idx)}</span>
+                                                ${opt}
+                                                ${isWinner && votes.length > 0 ? '👑' : ''}
+                                            </span>
+                                            <span>${count} (${pct}%)</span>
+                                        </div>
+                                        <div class="h-10 bg-slate-100 rounded-xl overflow-hidden relative shadow-inner">
+                                            <div class="h-full ${isWinner ? 'bg-cnci-orange' : 'bg-cnci-blue'} transition-all duration-1000 ease-out flex items-center justify-end px-3 relative" style="width: ${votes.length ? pct : 0}%">
+                                                ${pct > 5 ? `<span class="text-white font-bold text-xs opacity-90">${pct}%</span>` : ''}
+                                            </div>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    `;
+                } 
+                else if (poll.type === 'scale') {
+                    const sum = votes.reduce((acc, v) => acc + Number(v.value), 0);
+                    const avg = votes.length ? (sum / votes.length).toFixed(1) : 0;
+                    
+                    const radius = 40;
+                    const circumference = Math.PI * radius; // Half circle length
+                    const progress = (avg / 10) * circumference;
+                    
+                    const distribution = Array(11).fill(0);
+                    votes.forEach(v => {
+                        const val = Number(v.value);
+                        if (!isNaN(val) && val >= 0 && val <= 10) distribution[val]++;
+                    });
+                    const maxDist = Math.max(...distribution, 1);
+
+                    return `
+                        <div class="flex flex-col items-center justify-center h-full py-4 space-y-6">
+                            
+                            <!-- New SVG Gauge (Corrected) -->
+                            <div class="relative w-48 h-28 flex justify-center overflow-hidden">
+                                <svg viewBox="0 0 100 50" class="w-full h-full transform overflow-visible">
+                                    <!-- Background Arc (Gray) -->
+                                    <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="#f1f5f9" stroke-width="12" stroke-linecap="round" />
+                                    <!-- Foreground Arc (Colored) -->
+                                    <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="#2a6aff" stroke-width="12" stroke-linecap="round" 
+                                          stroke-dasharray="${progress}, 200"
+                                          class="transition-all duration-1000 ease-out" />
+                                </svg>
+                                <!-- Value Text centered -->
+                                <div class="absolute bottom-0 text-center">
+                                    <div class="text-4xl font-black text-slate-800 tracking-tighter">${avg}</div>
+                                    <div class="text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-100 px-3 py-1 rounded-full inline-block">Promedio</div>
+                                </div>
+                            </div>
+
+                            <!-- Histogram (Distribution 0-10) -->
+                            <div class="w-full max-w-sm px-4">
+                                <p class="text-xs font-bold text-slate-400 uppercase tracking-widest text-center mb-2">Distribución de votos</p>
+                                <div class="flex items-end justify-between gap-1 h-24 border-b border-slate-200 pb-1">
+                                    ${distribution.map((count, i) => {
+                                        const height = (count / maxDist) * 100;
+                                        return `
+                                            <div class="flex-1 flex flex-col items-center justify-end group relative">
+                                                ${count > 0 ? `<div class="absolute -top-6 text-[10px] font-bold text-cnci-blue opacity-0 group-hover:opacity-100 transition-opacity">${count}</div>` : ''}
+                                                <div class="w-full bg-cnci-orange/80 rounded-t-sm hover:bg-cnci-orange transition-all duration-500" style="height: ${height || 2}%"></div>
+                                                <span class="text-[8px] text-slate-400 mt-1 font-medium">${i}</span>
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+        }
+
+        window.app = new MentiApp();
+    </script>
+</body>
+</html>
